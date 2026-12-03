@@ -10,23 +10,21 @@
 use std::collections::HashMap;
 use std::io::Write;
 use std::net::TcpStream;
-use std::sync::mpsc::{Receiver, SyncSender, TrySendError, sync_channel};
+use std::sync::mpsc::{SyncSender, TrySendError, sync_channel};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
 use http_core::Method;
 use http_core::response::{Response, ResponseData};
 
-use http_parser::response::SerializeResponse;
 use http_parser::Parser;
+use http_parser::response::SerializeResponse;
 
 use crate::RequestConfig;
 
 use routing::Router;
 
 type Workers = Vec<JoinHandle<()>>;
-/// Shared receiver used by workers to retrieve pool messages.
-type SharedReceiver = Arc<Mutex<Receiver<Message<TcpStream>>>>;
 
 /// Protocol commucation among workers
 pub(crate) enum Message<T> {
@@ -82,9 +80,9 @@ impl ThreadPool {
     ///
     /// Panics if `size` is zero.
     pub(crate) fn new(
-        size: usize, 
+        size: usize,
         router: Arc<Router>,
-        req_config: Arc<Option<RequestConfig>>
+        req_config: Arc<Option<RequestConfig>>,
     ) -> Self {
         assert!(size > 0);
 
@@ -98,11 +96,17 @@ impl ThreadPool {
             let router = Arc::clone(&router);
             let req_config = Arc::clone(&req_config);
 
-            let handle = Self::spawn_thread(
-                receiver, 
-                router, 
-                req_config
-            );
+            let handle = std::thread::spawn(move || {
+                loop {
+                    let request = receiver.lock().unwrap().recv().unwrap();
+
+                    if let Message::NewJob(mut stream) = request {
+                        Self::handle_connection(&mut stream, &router, &req_config);
+                    } else {
+                        break;
+                    }
+                }
+            });
 
             workers.push(handle);
         }
@@ -110,52 +114,32 @@ impl ThreadPool {
         Self { workers, sender }
     }
 
-    /// Starts a worker that receives and processes pool messages.
-    fn spawn_thread(
-        rx: SharedReceiver, 
-        router: Arc<Router>,
-        req_config: Arc<Option<RequestConfig>>
-    ) -> JoinHandle<()> {
-        std::thread::spawn(move || {
-            loop {
-                let request = rx.lock().unwrap().recv().unwrap();
-
-                match request {
-                    Message::NewJob(mut stream) => {
-                        Self::handle_connection(&mut stream, &router, &req_config);
-                    }
-                    Message::Shutdown => break,
-                }
-            }
-        })
-    }
-
     fn should_finish_worker(value: Option<&str>) -> bool {
         if let Some(value) = value {
             if value.to_lowercase() == "close" {
-                return true 
+                return true;
             }
 
-            return false
-        } 
+            return false;
+        }
 
         false
     }
-    
-    fn finish_worker(stream: &mut TcpStream, res: &mut Response,method: &Method) {
+
+    fn finish_worker(stream: &mut TcpStream, res: &mut Response, method: &Method) {
         let mut headers = HashMap::new();
-        
-        headers.insert("Connection".to_string(), "close".to_string());  
-        res.set_headers(headers);   
-        
+
+        headers.insert("Connection".to_string(), "close".to_string());
+        res.set_headers(headers);
+
         _ = stream.write_all(&res.serialize(&method));
         stream.shutdown(std::net::Shutdown::Write).unwrap();
     }
 
     fn handle_connection(
-        stream: &mut TcpStream, 
+        stream: &mut TcpStream,
         router: &Arc<Router>,
-        req_config: &Arc<Option<RequestConfig>>
+        req_config: &Arc<Option<RequestConfig>>,
     ) {
         loop {
             // value discarted for backward compatibility
@@ -165,22 +149,18 @@ impl ThreadPool {
                 Ok(r) => r,
                 Err(err) => {
                     let mut res = err.new_response_err();
-                    
-                    Self::finish_worker(
-                        stream, 
-                        &mut res,  
-                        &Method::GET
-                    );
-                    
-                    break
-                },
+
+                    Self::finish_worker(stream, &mut res, &Method::GET);
+
+                    break;
+                }
             };
 
             let req_method = req.request_line().method();
-            
+
             let finish_work = req.connection();
             let finish_work = Self::should_finish_worker(finish_work);
-            
+
             let router = router;
             let mut res = router.match_route(&req);
 
