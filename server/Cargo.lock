@@ -9,37 +9,23 @@ source = "git+https://github.com/CinisBorn/tcp-connection.git?tag=v0.1.0#36c5425
 
 [[package]]
 name = "http-core"
-version = "0.1.0"
-source = "git+https://github.com/CinisBorn/http-core.git?tag=v0.2.0#badd00e28064c0c4f8c92275440da83e504a3a7a"
-
-[[package]]
-name = "http-core"
-version = "0.1.0"
-source = "git+https://github.com/CinisBorn/http-core#3a13a015a107a1ceb8f73355c116f4205b84540c"
+version = "0.5.0"
+source = "git+https://github.com/CinisBorn/http-core.git?tag=v0.5.0#06169c6dc51b1cd48c84757bc4de28c68798b227"
 
 [[package]]
 name = "http-parser"
-version = "0.1.0"
-source = "git+https://github.com/CinisBorn/http-parser.git?tag=v0.0.1#165571c04ec536a6c9b716f6dda4dc74b6da2d48"
+version = "0.5.0"
+source = "git+https://github.com/CinisBorn/http-parser.git?tag=v0.5.1#988da709798707302812ab5ae4eaa315c040c49d"
 dependencies = [
- "http-core 0.1.0 (git+https://github.com/CinisBorn/http-core)",
-]
-
-[[package]]
-name = "http-parser"
-version = "0.4.1"
-source = "git+https://github.com/CinisBorn/http-parser.git?tag=v0.4.1#682eefe7afa909c91012100ed830aba23727d010"
-dependencies = [
- "http-core 0.1.0 (git+https://github.com/CinisBorn/http-core.git?tag=v0.2.0)",
+ "http-core",
 ]
 
 [[package]]
 name = "routing"
 version = "0.1.0"
-source = "git+https://github.com/CinisBorn/http-router.git?tag=v0.2.0#7b009030f1128a8887e4314e9a0b9ba282f88295"
+source = "git+https://github.com/CinisBorn/http-router.git?tag=v0.3.0#78fc30e7c4834fc2e9c0432197c076c812a77389"
 dependencies = [
- "http-core 0.1.0 (git+https://github.com/CinisBorn/http-core.git?tag=v0.2.0)",
- "http-parser 0.1.0",
+ "http-core",
 ]
 
 [[package]]
@@ -47,7 +33,7 @@ name = "server"
 version = "0.3.0"
 dependencies = [
  "connection",
- "http-core 0.1.0 (git+https://github.com/CinisBorn/http-core.git?tag=v0.2.0)",
- "http-parser 0.4.1",
+ "http-core",
+ "http-parser",
  "routing",
 ]

@@ -12,15 +12,15 @@ fn run() {
         let mut router = Router::new();
         let listener = TcpListener::bind(DEFAULT_ADDR).unwrap();
 
-        router.get("/test", |_| {
-            let mut response = Response::new();
+        router.get("/test", |_,_| {
+            let mut response = Response::default();
             response.set_status(StatusCode::Ok);
     
             response
         });
     
-        router.head("/test", |_| {
-            let mut response = Response::new();
+        router.head("/test", |_,_| {
+            let mut response = Response::default();
             response.set_status(StatusCode::Ok);
     
             response

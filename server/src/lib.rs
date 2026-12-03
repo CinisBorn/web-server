@@ -50,7 +50,7 @@
 use connection::PersistentConnection;
 
 // re-exports
-pub use http_parser::parse_req;
+pub use http_parser::Parser;
 pub use http_parser::response::SerializeResponse;
 pub use http_parser::ParserConfig as RequestConfig;
 

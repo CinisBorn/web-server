@@ -20,8 +20,8 @@ fn run() {
         req_config.set_max_body_size(1024); // 1 kib
         req_config.set_max_num_headers(5);
         
-        router.get("/test", |_| {
-            let mut res = Response::new();
+        router.get("/test", |_,_| {
+            let mut res = Response::default();
             res.set_status(StatusCode::Ok);
 
             res

@@ -18,7 +18,7 @@ use http_core::Method;
 use http_core::response::{Response, ResponseData};
 
 use http_parser::response::SerializeResponse;
-use http_parser::{ParserState, parse_req};
+use http_parser::Parser;
 
 use crate::RequestConfig;
 
@@ -54,7 +54,7 @@ impl ThreadPool {
 
         match self.sender.try_send(message) {
             Err(TrySendError::Full(Message::NewJob(mut stream))) => {
-                let mut response = Response::new();
+                let mut response = Response::default();
                 response.set_status(ServiceUnavailable);
                 _ = stream.write_all(&response.service_unavailable());
             }
@@ -158,12 +158,10 @@ impl ThreadPool {
         req_config: &Arc<Option<RequestConfig>>
     ) {
         loop {
-            // The first as_ref returns a referento to Request 
-            // Config (without the Arc wrapper). 
-            // 
-            // The second as_ref change &Option<T> to Option<&T>
-            let config = req_config.as_ref().as_ref();
-            let req = match parse_req(stream, config) {
+            // value discarted for backward compatibility
+            let _ = req_config.as_ref().as_ref();
+            let mut parser = Parser::new(stream.try_clone().unwrap());
+            let req = match parser.request() {
                 Ok(r) => r,
                 Err(err) => {
                     let mut res = err.new_response_err();
@@ -178,11 +176,7 @@ impl ThreadPool {
                 },
             };
 
-            let ParserState::Complete(req) = req else {
-                break;
-            };
-
-            let req_method = req.start_line().method();
+            let req_method = req.request_line().method();
             
             let finish_work = req.connection();
             let finish_work = Self::should_finish_worker(finish_work);
@@ -191,11 +185,11 @@ impl ThreadPool {
             let mut res = router.match_route(&req);
 
             if finish_work {
-                Self::finish_worker(stream, &mut res, req_method);
+                Self::finish_worker(stream, &mut res, &req_method);
                 break;
             }
 
-            _ = stream.write_all(&res.serialize(req_method));
+            _ = stream.write_all(&res.serialize(&req_method));
         }
     }
 }
