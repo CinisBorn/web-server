@@ -142,14 +142,20 @@ impl ThreadPool {
         req_config: &Arc<Option<RequestConfig>>,
     ) {
         loop {
-            // value discarted for backward compatibility
-            let _ = req_config.as_ref().as_ref();
-            let mut parser = Parser::new(stream.try_clone().unwrap());
-            let req = match parser.request() {
+            let config = req_config
+                .as_ref()
+                .as_ref();
+           
+            let config = match config {
+                Some(c) => c,
+                None => &RequestConfig::default()
+            };
+            
+            let parser = Parser::request(stream, config);
+            let req = match parser {
                 Ok(r) => r,
                 Err(err) => {
                     let mut res = err.new_response_err();
-
                     Self::finish_worker(stream, &mut res, &Method::GET);
 
                     break;
@@ -157,14 +163,18 @@ impl ThreadPool {
             };
 
             let req_method = req.request_line().method();
-
-            let finish_work = req.connection();
+            let finish_work = req
+                .headers()
+                .unwrap()
+                .get("connection")
+                .map(|v| v.as_str());
+            
             let finish_work = Self::should_finish_worker(finish_work);
-
             let router = router;
             let mut res = router.match_route(&req);
 
             if finish_work {
+                dbg!("Finishing");
                 Self::finish_worker(stream, &mut res, &req_method);
                 break;
             }

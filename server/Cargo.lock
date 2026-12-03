@@ -15,7 +15,7 @@ source = "git+https://github.com/CinisBorn/http-core.git?tag=v0.5.0#06169c6dc51b
 [[package]]
 name = "http-parser"
 version = "0.5.0"
-source = "git+https://github.com/CinisBorn/http-parser.git?tag=v0.5.1#988da709798707302812ab5ae4eaa315c040c49d"
+source = "git+https://github.com/CinisBorn/http-parser.git?branch=experimental#9ad085613b7aad597527b97503b22ae075383a45"
 dependencies = [
  "http-core",
 ]
