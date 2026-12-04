@@ -24,7 +24,34 @@ use crate::RequestConfig;
 
 use routing::Router;
 
-type Workers = Vec<JoinHandle<()>>;
+type Workers = Vec<Worker>;
+
+/// A `Worker` for handling
+/// incoming jobs.
+/// 
+/// `Workers` doesn't do anything by itself until the
+/// `ThreadPool` send a [`Message`] containing
+///  necessary data for performing its task.
+pub(crate) struct Worker {
+    handle: JoinHandle<()>
+}
+
+impl Worker {
+    /// Creates a new instance of `Worker` with a given
+    /// handle.
+    pub(crate) fn new(handle: JoinHandle<()>) -> Self {
+        Self { handle }
+    }
+
+    /// Waits the `Worker` to finish its 
+    /// current task.
+    /// 
+    /// Internally it calls [`JoinHandle::join`] and
+    /// panics if adjancent errors occurs.
+    pub(crate) fn join(self) {
+        self.handle.join().unwrap();
+    }
+}
 
 /// Protocol commucation among workers
 pub(crate) enum Message<T> {
@@ -89,7 +116,7 @@ impl ThreadPool {
         let (sender, receiver) = sync_channel::<Message<TcpStream>>(size);
         let receiver = Arc::new(Mutex::new(receiver));
 
-        let mut workers = Vec::new();
+        let mut workers: Vec<Worker> = Vec::new();
 
         for _ in 0..size {
             let receiver = Arc::clone(&receiver);
@@ -108,7 +135,7 @@ impl ThreadPool {
                 }
             });
 
-            workers.push(handle);
+            workers.push(Worker::new(handle));
         }
 
         Self { workers, sender }
@@ -191,7 +218,7 @@ impl Drop for ThreadPool {
         }
 
         for worker in self.workers.drain(..) {
-            worker.join().unwrap();
+            worker.join();
         }
     }
 }
