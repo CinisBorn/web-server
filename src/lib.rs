@@ -8,15 +8,15 @@
 //! fn main() -> Result<(), Box<dyn std::error::Error>> {
 //!    let mut router = Router::new();
 //!
-//!    router.get("/test", |_| {
-//!        let mut response = Response::new();
+//!    router.get("/test", |_,_| {
+//!        let mut response = Response::default();
 //!        response.set_status(StatusCode::Ok);
 //!        response.set_body(Some(b"Everything is OK"));
 //!        response
 //!    });
 //!
-//!    router.head("/test", |_| {
-//!        let mut response = Response::new();
+//!    router.head("/test", |_,_| {
+//!        let mut response = Response::default();
 //!        response.set_status(StatusCode::Ok);
 //!
 //!        response
