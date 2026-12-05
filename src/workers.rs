@@ -55,14 +55,17 @@ impl Worker {
             };
 
             let req_method = request.request_line().method();
-            let finish_work = request
+            let should_close_conn = request
                 .headers()
-                .unwrap()
-                .get("connection")
-                .map(|v| v.as_str());
-            
-            let finish_work = Self::should_finish_worker(finish_work);
-            let router = router;
+                .map(|header| header
+                    .get("connection")
+                    .map(|value| value.as_str())
+                    .unwrap_or_default()
+                )
+                .unwrap_or_default();
+  
+  
+            let finish_work = Self::should_finish_worker(should_close_conn);
             let mut res = router.match_route(&request);
 
             if finish_work {
@@ -74,16 +77,12 @@ impl Worker {
         }
     }
 
-    fn should_finish_worker(value: Option<&str>) -> bool {
-        if let Some(value) = value {
-            if value.to_lowercase() == "close" {
-                return true;
-            }
-
-            return false;
+    fn should_finish_worker(value: &str) -> bool {
+        if value.to_lowercase() == "close" {
+            return true;
         }
 
-        false
+         false
     }
 
     fn finish_worker(stream: &mut TcpStream, res: &mut Response, method: &Method) {
