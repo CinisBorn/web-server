@@ -66,6 +66,7 @@ use std::io::ErrorKind;
 use crate::pool::ThreadPool;
 
 mod pool;
+mod workers;
 
 /// The server
 #[allow(missing_debug_implementations)]
