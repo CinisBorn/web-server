@@ -117,9 +117,8 @@ impl<A: ToSocketAddrs> Server<A> {
             None =>  PersistentConnection::new(&self.addr)?
         };
 
-        let req_config = Arc::new(request_config);
         let router = Arc::new(router);
-        let pool = ThreadPool::new(self.workers, Arc::clone(&router), req_config);
+        let pool = ThreadPool::new(self.workers, Arc::clone(&router), request_config);
         
         loop {
             match conn.listener().accept() {

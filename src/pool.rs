@@ -55,18 +55,9 @@ impl Worker {
     fn handle_connection(
         stream: &mut TcpStream,
         router: &Arc<Router>,
-        req_config: &Arc<Option<RequestConfig>>,
+        config: &RequestConfig,
     ) {
         loop {
-            let config = req_config
-                .as_ref()
-                .as_ref();
-           
-            let config = match config {
-                Some(c) => c,
-                None => &RequestConfig::default()
-            };
-            
             let parser = Parser::request(stream, config);
             let req = match parser {
                 Ok(r) => r,
@@ -178,7 +169,7 @@ impl ThreadPool {
     pub(crate) fn new(
         size: usize,
         router: Arc<Router>,
-        req_config: Arc<Option<RequestConfig>>,
+        req_config: Option<RequestConfig>,
     ) -> Self {
         assert!(size > 0);
 
@@ -186,7 +177,8 @@ impl ThreadPool {
         let receiver = Arc::new(Mutex::new(receiver));
 
         let mut workers: Vec<Worker> = Vec::new();
-
+        let req_config = Arc::new(req_config.unwrap_or_default());
+        
         for _ in 0..size {
             let receiver = Arc::clone(&receiver);
             let router = Arc::clone(&router);
