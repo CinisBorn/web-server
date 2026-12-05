@@ -51,6 +51,75 @@ impl Worker {
     pub(crate) fn join(self) {
         self.handle.join().unwrap();
     }
+
+    fn handle_connection(
+        stream: &mut TcpStream,
+        router: &Arc<Router>,
+        req_config: &Arc<Option<RequestConfig>>,
+    ) {
+        loop {
+            let config = req_config
+                .as_ref()
+                .as_ref();
+           
+            let config = match config {
+                Some(c) => c,
+                None => &RequestConfig::default()
+            };
+            
+            let parser = Parser::request(stream, config);
+            let req = match parser {
+                Ok(r) => r,
+                Err(err) => {
+                    let mut res = err.new_response_err();
+                    Self::finish_worker(stream, &mut res, &Method::GET);
+
+                    break;
+                }
+            };
+
+            let req_method = req.request_line().method();
+            let finish_work = req
+                .headers()
+                .unwrap()
+                .get("connection")
+                .map(|v| v.as_str());
+            
+            let finish_work = Self::should_finish_worker(finish_work);
+            let router = router;
+            let mut res = router.match_route(&req);
+
+            if finish_work {
+                Self::finish_worker(stream, &mut res, &req_method);
+                break;
+            }
+
+            _ = stream.write_all(&res.serialize(&req_method));
+        }
+    }
+
+    fn should_finish_worker(value: Option<&str>) -> bool {
+        if let Some(value) = value {
+            if value.to_lowercase() == "close" {
+                return true;
+            }
+
+            return false;
+        }
+
+        false
+    }
+
+    fn finish_worker(stream: &mut TcpStream, res: &mut Response, method: &Method) {
+        let mut headers = HashMap::new();
+
+        headers.insert("Connection".to_string(), "close".to_string());
+        res.set_headers(headers);
+
+        _ = stream.write_all(&res.serialize(&method));
+        stream.shutdown(std::net::Shutdown::Write).unwrap();
+    }
+
 }
 
 /// Protocol commucation among workers
@@ -128,7 +197,7 @@ impl ThreadPool {
                     let request = receiver.lock().unwrap().recv().unwrap();
 
                     if let Message::NewJob(mut stream) = request {
-                        Self::handle_connection(&mut stream, &router, &req_config);
+                        Worker::handle_connection(&mut stream, &router, &req_config);
                     } else {
                         break;
                     }
@@ -139,75 +208,6 @@ impl ThreadPool {
         }
 
         Self { workers, sender }
-    }
-
-    fn should_finish_worker(value: Option<&str>) -> bool {
-        if let Some(value) = value {
-            if value.to_lowercase() == "close" {
-                return true;
-            }
-
-            return false;
-        }
-
-        false
-    }
-
-    fn finish_worker(stream: &mut TcpStream, res: &mut Response, method: &Method) {
-        let mut headers = HashMap::new();
-
-        headers.insert("Connection".to_string(), "close".to_string());
-        res.set_headers(headers);
-
-        _ = stream.write_all(&res.serialize(&method));
-        stream.shutdown(std::net::Shutdown::Write).unwrap();
-    }
-
-    fn handle_connection(
-        stream: &mut TcpStream,
-        router: &Arc<Router>,
-        req_config: &Arc<Option<RequestConfig>>,
-    ) {
-        loop {
-            let config = req_config
-                .as_ref()
-                .as_ref();
-           
-            let config = match config {
-                Some(c) => c,
-                None => &RequestConfig::default()
-            };
-            
-            let parser = Parser::request(stream, config);
-            let req = match parser {
-                Ok(r) => r,
-                Err(err) => {
-                    let mut res = err.new_response_err();
-                    Self::finish_worker(stream, &mut res, &Method::GET);
-
-                    break;
-                }
-            };
-
-            let req_method = req.request_line().method();
-            let finish_work = req
-                .headers()
-                .unwrap()
-                .get("connection")
-                .map(|v| v.as_str());
-            
-            let finish_work = Self::should_finish_worker(finish_work);
-            let router = router;
-            let mut res = router.match_route(&req);
-
-            if finish_work {
-                dbg!("Finishing");
-                Self::finish_worker(stream, &mut res, &req_method);
-                break;
-            }
-
-            _ = stream.write_all(&res.serialize(&req_method));
-        }
     }
 }
 
