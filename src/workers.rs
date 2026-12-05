@@ -48,28 +48,27 @@ impl Worker {
                 Ok(request) => request,
                 Err(err) => {
                     let mut res = err.new_response_err();
-                    Self::finish_worker(stream, &mut res, &Method::GET);
+                    Self::close_conn(stream, &mut res, &Method::GET);
 
                     break;
                 }
             };
 
             let req_method = request.request_line().method();
-            let should_close_conn = request
-                .headers()
-                .map(|header| header
-                    .get("connection")
-                    .map(|value| value.as_str())
-                    .unwrap_or_default()
-                )
-                .unwrap_or_default();
+            let result = request.headers().map(|header| header
+                .get("connection")
+                .map(|value| value.as_str())
+                .unwrap_or_default()
+            );
   
-  
-            let finish_work = Self::should_finish_worker(should_close_conn);
             let mut res = router.match_route(&request);
 
-            if finish_work {
-                Self::finish_worker(stream, &mut res, &req_method);
+            if Self::should_close_conn(result.unwrap_or_default()) {
+                Self::close_conn(
+                    stream, 
+                    &mut res, 
+                    &req_method
+                );
                 break;
             }
 
@@ -77,7 +76,7 @@ impl Worker {
         }
     }
 
-    fn should_finish_worker(value: &str) -> bool {
+    fn should_close_conn(value: &str) -> bool {
         if value.to_lowercase() == "close" {
             return true;
         }
@@ -85,7 +84,11 @@ impl Worker {
          false
     }
 
-    fn finish_worker(stream: &mut TcpStream, res: &mut Response, method: &Method) {
+    fn close_conn(
+        stream: &mut TcpStream, 
+        res: &mut Response, 
+        method: &Method
+    ) {
         let mut headers = HashMap::new();
 
         headers.insert("Connection".to_string(), "close".to_string());
