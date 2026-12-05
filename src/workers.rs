@@ -1,5 +1,4 @@
 use std::thread::JoinHandle;
-use std::sync::Arc;
 use std::net::TcpStream;
 use std::io::Write;
 use std::collections::HashMap;
@@ -41,13 +40,12 @@ impl Worker {
 
     pub(crate) fn handle_connection(
         stream: &mut TcpStream,
-        router: &Arc<Router>,
+        router: &Router,
         config: &RequestConfig,
     ) {
         loop {
-            let parser = Parser::request(stream, config);
-            let req = match parser {
-                Ok(r) => r,
+            let request = match Parser::request(stream, config) {
+                Ok(request) => request,
                 Err(err) => {
                     let mut res = err.new_response_err();
                     Self::finish_worker(stream, &mut res, &Method::GET);
@@ -56,8 +54,8 @@ impl Worker {
                 }
             };
 
-            let req_method = req.request_line().method();
-            let finish_work = req
+            let req_method = request.request_line().method();
+            let finish_work = request
                 .headers()
                 .unwrap()
                 .get("connection")
@@ -65,7 +63,7 @@ impl Worker {
             
             let finish_work = Self::should_finish_worker(finish_work);
             let router = router;
-            let mut res = router.match_route(&req);
+            let mut res = router.match_route(&request);
 
             if finish_work {
                 Self::finish_worker(stream, &mut res, &req_method);
