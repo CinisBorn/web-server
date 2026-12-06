@@ -95,6 +95,8 @@ impl Worker {
         res.set_headers(headers);
 
         _ = stream.write_all(&res.serialize(&method));
-        stream.shutdown(std::net::Shutdown::Write).unwrap();
+        if let Err(error) = stream.shutdown(std::net::Shutdown::Write) {
+            eprintln!("Couldn't shutdown the connection: {error}");
+        }
     }
 }
