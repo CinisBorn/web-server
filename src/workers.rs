@@ -3,6 +3,9 @@ use std::net::TcpStream;
 use std::io::Write;
 use std::collections::HashMap;
 
+use cinis_logger::file::LogFile;
+use cinis_logger::records::{LogLevel, Record};
+
 use crate::{
     Router, 
     RequestConfig, 
@@ -43,10 +46,20 @@ impl Worker {
         router: &Router,
         config: &RequestConfig,
     ) {
+        let mut log = LogFile::new("log/", 5);
+        
         loop {
             let request = match Parser::request(stream, config) {
                 Ok(request) => request,
                 Err(err) => {
+                    let mut record = Record::new(); 
+
+                    record.set_level(LogLevel::Error);
+                    record.set_message(&format!("{}", err.to_string()));
+                    
+                    log.push(record);
+                    log.flush();
+                    
                     let mut res = err.new_response_err();
                     Self::close_conn(stream, &mut res, &Method::GET);
 
@@ -73,6 +86,14 @@ impl Worker {
             }
 
             _ = stream.write_all(&res.serialize(&req_method));
+            
+            let mut record = Record::new(); 
+
+            record.set_level(LogLevel::Info);
+            record.set_message("Request processed successfully");
+            
+            log.push(record);
+            log.flush();
         }
     }
 
