@@ -1,11 +1,13 @@
-use std::{io::{Read, Write}, net::{TcpListener, TcpStream}, sync::OnceLock};
-
-use server::{
-    RequestConfig, Response, ResponseData, Router, Server, StatusCode
+use std::{
+    io::{Read, Write},
+    net::{TcpListener, TcpStream},
+    sync::OnceLock,
 };
 
+use server::{RequestConfig, Response, ResponseData, Router, Server, StatusCode};
+
 static SIGNAL: OnceLock<bool> = OnceLock::new();
-static ADDR: &'static str = "127.0.0.1:8080";
+static ADDR: &str = "127.0.0.1:8080";
 
 fn run() {
     SIGNAL.get_or_init(|| {
@@ -17,8 +19,8 @@ fn run() {
         req_config.set_header_max_size(128); // 128 bytes
         req_config.set_max_body_size(1024); // 1 kib
         req_config.set_max_num_headers(5);
-        
-        router.get("/test", |_,_| {
+
+        router.get("/test", |_, _| {
             let mut res = Response::default();
             res.set_status(StatusCode::Ok);
 
@@ -39,7 +41,7 @@ fn run() {
 #[test]
 fn only_request_line() {
     run();
-    
+
     let mut src = TcpStream::connect(ADDR).unwrap();
     src.write_all(b"GET /test HTTP/1.1\r\n\r\n").unwrap();
 

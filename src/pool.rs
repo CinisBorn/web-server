@@ -75,11 +75,7 @@ impl ThreadPool {
     /// # Panics
     ///
     /// Panics if `size` is zero.
-    pub(crate) fn new(
-        size: usize,
-        router: Arc<Router>,
-        req_config: Option<RequestConfig>,
-    ) -> Self {
+    pub(crate) fn new(size: usize, router: Arc<Router>, req_config: Option<RequestConfig>) -> Self {
         assert!(size > 0);
 
         let (sender, receiver) = sync_channel::<Message<TcpStream>>(size);
@@ -87,7 +83,7 @@ impl ThreadPool {
 
         let mut workers: Vec<Worker> = Vec::new();
         let req_config = Arc::new(req_config.unwrap_or_default());
-        
+
         for _ in 0..size {
             let receiver = Arc::clone(&receiver);
             let router = Arc::clone(&router);

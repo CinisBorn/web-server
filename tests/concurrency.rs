@@ -1,31 +1,35 @@
-//! Tests Server concurrency 
+//! Tests Server concurrency
+use http_core::response::{Response, ResponseData, StatusCode};
 use server::{Router, Server};
-use std::{io::{Read, Write}, net::{TcpListener, TcpStream}, sync::OnceLock};
-use http_core::response::{Response, StatusCode, ResponseData};
+use std::{
+    io::{Read, Write},
+    net::{TcpListener, TcpStream},
+    sync::OnceLock,
+};
 
 static SIGNAL: OnceLock<bool> = OnceLock::new();
 
-const DEFAULT_ADDR: &'static str = "127.0.0.1:7878";
+const DEFAULT_ADDR: &str = "127.0.0.1:7878";
 
 fn run() {
-    SIGNAL.get_or_init(|| { 
+    SIGNAL.get_or_init(|| {
         let mut router = Router::new();
         let listener = TcpListener::bind(DEFAULT_ADDR).unwrap();
 
-        router.get("/test", |_,_| {
+        router.get("/test", |_, _| {
             let mut response = Response::default();
             response.set_status(StatusCode::Ok);
-    
+
             response
         });
-    
-        router.head("/test", |_,_| {
+
+        router.head("/test", |_, _| {
             let mut response = Response::default();
             response.set_status(StatusCode::Ok);
-    
+
             response
         });
-        
+
         std::thread::spawn(move || {
             let mut server = Server::new(DEFAULT_ADDR);
 
@@ -40,14 +44,18 @@ fn run() {
 #[test]
 fn server_is_running() {
     run();
-    
+
     let mut stream = TcpStream::connect(DEFAULT_ADDR).unwrap();
-    stream.write_all(b"GET /test HTTP/1.1\r\n\
+    stream
+        .write_all(
+            b"GET /test HTTP/1.1\r\n\
         Connection: close\r\n\
-        \r\n").unwrap();
+        \r\n",
+        )
+        .unwrap();
 
     let mut content = String::new();
-    stream.read_to_string(&mut content).unwrap(); 
+    stream.read_to_string(&mut content).unwrap();
 
     assert!(content.starts_with("HTTP/1.1 200"));
 }
@@ -56,25 +64,33 @@ fn server_is_running() {
 fn methods_are_working() {
     run();
 
-    // GET method 
+    // GET method
     let mut stream = TcpStream::connect(DEFAULT_ADDR).unwrap();
-    stream.write_all(b"GET /test HTTP/1.1\r\n\
+    stream
+        .write_all(
+            b"GET /test HTTP/1.1\r\n\
         Connection: close\r\n\
-        \r\n").unwrap();
+        \r\n",
+        )
+        .unwrap();
 
     let mut content = String::new();
-    stream.read_to_string(&mut content).unwrap(); 
+    stream.read_to_string(&mut content).unwrap();
 
     assert!(content.starts_with("HTTP/1.1 200"));
 
-    // HEAD method 
+    // HEAD method
     let mut stream = TcpStream::connect(DEFAULT_ADDR).unwrap();
-    stream.write_all(b"HEAD /test HTTP/1.1\r\n\
+    stream
+        .write_all(
+            b"HEAD /test HTTP/1.1\r\n\
         Connection: close\r\n\
-        \r\n").unwrap();
+        \r\n",
+        )
+        .unwrap();
 
     let mut content = String::new();
-    stream.read_to_string(&mut content).unwrap(); 
+    stream.read_to_string(&mut content).unwrap();
 
     assert!(content.starts_with("HTTP/1.1 200"));
 }
