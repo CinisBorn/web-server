@@ -12,13 +12,13 @@ use std::net::TcpStream;
 use std::sync::mpsc::{SyncSender, TrySendError, sync_channel};
 use std::sync::{Arc, Mutex};
 
-use http_core::response::{Response, ResponseData};
-use http_parser::response::SerializeResponse;
+use cinis_http_core::response::Response;
+use cinis_http_parser::response::Serializer;
 
 use crate::RequestConfig;
 use crate::workers::Worker;
 
-use routing::Router;
+use cinis_http_router::Router;
 
 type Workers = Vec<Worker>;
 
@@ -44,13 +44,18 @@ impl ThreadPool {
     /// Panics if all receivers have been dropped and the message cannot
     /// be sent.
     pub(crate) fn execute(&self, message: Message<TcpStream>) {
-        use http_core::response::StatusCode::ServiceUnavailable;
+        use cinis_http_core::response::StatusCode::ServiceUnavailable;
 
         match self.sender.try_send(message) {
             Err(TrySendError::Full(Message::NewJob(mut stream))) => {
                 let mut response = Response::default();
+
                 response.set_status(ServiceUnavailable);
-                _ = stream.write_all(&response.service_unavailable());
+                response.set_body(b"Service Unavailable");
+
+                let mut serializer = Serializer::new(response, cinis_http_core::Method::GET);
+
+                _ = stream.write_all(&serializer.serialize());
             }
 
             Err(TrySendError::Disconnected(_)) => {

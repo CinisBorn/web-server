@@ -1,12 +1,12 @@
-use std::collections::HashMap;
 use std::io::Write;
 use std::net::TcpStream;
 use std::thread::JoinHandle;
 
+use cinis_http_parser::response::Serializer;
 use cinis_logger::file::LogFile;
 use cinis_logger::records::{LogLevel, Record};
 
-use crate::{Method, Parser, RequestConfig, Response, ResponseData, Router, SerializeResponse};
+use crate::{Method, Parser, RequestConfig, Router};
 /// A `Worker` for handling
 /// incoming jobs.
 ///
@@ -41,6 +41,14 @@ impl Worker {
         let mut log = LogFile::new("log/", 5);
 
         loop {
+            let mut record = Record::new();
+
+            record.set_level(LogLevel::Info);
+            record.set_message("Request Started");
+
+            log.push(record);
+            log.flush();
+            
             let request = match Parser::request(stream, config) {
                 Ok(request) => request,
                 Err(err) => {
@@ -53,28 +61,47 @@ impl Worker {
                     log.flush();
 
                     let mut res = err.new_response_err();
-                    Self::close_conn(stream, &mut res, &Method::GET);
+                    res.headers_mut().insert_header(("Connection", "close"));
+
+                    let mut serializer = Serializer::new(res, Method::GET);
+                    _ = stream.write_all(&serializer.serialize());
+                    
+                    if let Err(error) = stream.shutdown(std::net::Shutdown::Write) {
+                        eprintln!("Couldn't shutdown the connection: {error}");
+                    }
 
                     break;
                 }
             };
 
             let req_method = request.request_line().method();
-            let result = request.headers().map(|header| {
-                header
-                    .get("connection")
-                    .map(|value| value.as_str())
-                    .unwrap_or_default()
-            });
+            let result = request.headers().get("connection");
 
             let mut res = router.match_route(&request);
 
             if Self::should_close_conn(result.unwrap_or_default()) {
-                Self::close_conn(stream, &mut res, &req_method);
+                let mut record = Record::new();
+    
+                record.set_level(LogLevel::Info);
+                record.set_message("Closing the connection");
+    
+                log.push(record);
+                log.flush();
+                
+                res.headers_mut().insert_header(("Connection", "close"));
+
+                let mut serializer = Serializer::new(res, req_method);
+                _ = stream.write_all(&serializer.serialize()).unwrap();
+
+                if let Err(error) = stream.shutdown(std::net::Shutdown::Write) {
+                    eprintln!("Couldn't shutdown the connection: {error}");
+                }
+
                 break;
             }
 
-            _ = stream.write_all(&res.serialize(&req_method));
+            let mut serializer = Serializer::new(res, req_method);
+            _ = stream.write_all(&serializer.serialize());
 
             let mut record = Record::new();
 
@@ -88,17 +115,5 @@ impl Worker {
 
     fn should_close_conn(value: &str) -> bool {
         value.to_lowercase() == "close"
-    }
-
-    fn close_conn(stream: &mut TcpStream, res: &mut Response, method: &Method) {
-        let mut headers = HashMap::new();
-
-        headers.insert("Connection".to_string(), "close".to_string());
-        res.set_headers(headers);
-
-        _ = stream.write_all(&res.serialize(method));
-        if let Err(error) = stream.shutdown(std::net::Shutdown::Write) {
-            eprintln!("Couldn't shutdown the connection: {error}");
-        }
     }
 }

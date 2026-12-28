@@ -1,7 +1,7 @@
 use server::{Response, Router, Server};
 use std::net::TcpListener;
 
-const DEFAULT_ADDR: &str = "0.0.0.0:7878";
+const DEFAULT_ADDR: &str = "127.0.0.1:7878";
 
 fn main() {
     let mut router = Router::new();

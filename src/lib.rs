@@ -2,7 +2,7 @@
 //! connection handling, and server configuration.
 //!
 //! ```no_run
-//! # use http_core::response::{Response, ResponseData, StatusCode};
+//! # use cinis_http_core::response::{Response, StatusCode};
 //! # use server::Router;
 //! # use server::Server;
 //! fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -11,7 +11,7 @@
 //!    router.get("/test", |_,_| {
 //!        let mut response = Response::default();
 //!        response.set_status(StatusCode::Ok);
-//!        response.set_body(Some(b"Everything is OK"));
+//!        response.set_body(b"Everything is OK");
 //!        response
 //!    });
 //!
@@ -50,16 +50,17 @@
 use connection::PersistentConnection;
 
 // re-exports
-pub use http_parser::Parser;
-pub use http_parser::ParserConfig as RequestConfig;
-pub use http_parser::response::SerializeResponse;
+pub use cinis_http_parser::Parser;
+pub use cinis_http_parser::config::ParserConfig as RequestConfig;
+pub use cinis_http_parser::response::Serializer;
 
-pub use http_core::{
+pub use cinis_http_router::Router;
+
+pub use cinis_http_core::{
     Method,
     request::{HttpVersion, Request, RequestLine},
-    response::{Response, ResponseData, StatusCode},
+    response::{Response, StatusCode},
 };
-pub use routing::Router;
 
 use crate::pool::ThreadPool;
 use std::io::ErrorKind;

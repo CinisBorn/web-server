@@ -3,6 +3,30 @@
 version = 4
 
 [[package]]
+name = "cinis-http-core"
+version = "0.7.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f036cf86e157576704cdb200b35cf68f40bf16eb1e36d4d9aaa5f8a1de3e1642"
+
+[[package]]
+name = "cinis-http-parser"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0e158acaba4238b9db6219c3753d19bab38a9c83e419d64f486c3733fae51db0"
+dependencies = [
+ "cinis-http-core",
+]
+
+[[package]]
+name = "cinis-http-router"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a031d9ce0f01195ee51ee90b325a497e29fd1a517559f033a329f9d5baddbe90"
+dependencies = [
+ "cinis-http-core",
+]
+
+[[package]]
 name = "cinis-logger"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -21,19 +45,6 @@ name = "deranged"
 version = "0.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9e9de72ce2ad1f90dc62fa25f0f430ef85eb4b0d8fa0be4f30373bc40a21d28e"
-
-[[package]]
-name = "http-core"
-version = "0.5.0"
-source = "git+https://github.com/CinisBorn/http-core.git?tag=v0.5.0#06169c6dc51b1cd48c84757bc4de28c68798b227"
-
-[[package]]
-name = "http-parser"
-version = "0.5.0"
-source = "git+https://github.com/CinisBorn/http-parser.git?tag=v0.5.2#379cafcb665a7ac8caa0d6d810d04de97d2ebeb9"
-dependencies = [
- "http-core",
-]
 
 [[package]]
 name = "num-conv"
@@ -66,14 +77,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "routing"
-version = "0.1.0"
-source = "git+https://github.com/CinisBorn/http-router.git?tag=v0.3.0#78fc30e7c4834fc2e9c0432197c076c812a77389"
-dependencies = [
- "http-core",
-]
-
-[[package]]
 name = "serde_core"
 version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -97,11 +100,11 @@ dependencies = [
 name = "server"
 version = "0.3.0"
 dependencies = [
+ "cinis-http-core",
+ "cinis-http-parser",
+ "cinis-http-router",
  "cinis-logger",
  "connection",
- "http-core",
- "http-parser",
- "routing",
 ]
 
 [[package]]
