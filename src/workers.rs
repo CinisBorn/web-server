@@ -5,7 +5,7 @@ use cinis_http_core::request::Request;
 use cinis_http_core::response::Response;
 use cinis_http_parser::error::ParserErr;
 use cinis_logger::file::LogFile;
-use cinis_logger::records::{LogLevel, Record};
+use cinis_logger::records::LogLevel;
 
 use crate::{Method, Parser, RequestConfig, Router, http};
 /// A `Worker` for handling
@@ -42,14 +42,6 @@ impl Worker {
         let mut log = LogFile::new("log/", 5);
 
         loop {
-            let mut record = Record::new();
-
-            record.set_level(LogLevel::Info);
-            record.set_message("Request Started");
-
-            log.push(record);
-            log.flush();
-
             let request = match Parser::request(stream, config) {
                 Ok(request) => request,
                 Err(err) => {
