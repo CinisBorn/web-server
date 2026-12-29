@@ -67,18 +67,14 @@ impl Worker {
                     .headers_mut()
                     .insert_header(("Connection", "close"));
 
-                if let Err(error) = http::send_response(stream, response, method) {
-                    Self::log_response_error(&mut log, &error);
-                };
-
+                Self::try_send_response(stream, response, method, &mut log);
                 http::shutdown_write(stream);
 
                 break;
             }
 
-            if let Err(error) = http::send_response(stream, response, method) {
-                Self::log_response_error(&mut log, &error);
-                break;
+            if !Self::try_send_response(stream, response, method, &mut log) {
+                break
             }
 
             log.new_record(LogLevel::Info, "Request completed successfully");
@@ -99,10 +95,7 @@ impl Worker {
             .headers_mut()
             .insert_header(("Connection", "close"));
 
-        if let Err(error) = http::send_response(stream, response, Method::GET) {
-            Self::log_response_error(log, &error);
-        };
-
+        Self::try_send_response(stream, response, Method::GET, log);
         http::shutdown_write(stream);
     }
 
@@ -111,5 +104,20 @@ impl Worker {
             LogLevel::Error,
             &format!("Couldn't send response: {error}"),
         );
+    }
+
+    fn try_send_response(
+        stream: &mut TcpStream,
+        response: cinis_http_core::response::Response,
+        method: Method,
+        log: &mut LogFile,
+    ) -> bool {
+        match http::send_response(stream, response, method) {
+            Ok(()) => true,
+            Err(error) => {
+                Self::log_response_error(log, &error);
+                false
+            }
+        }
     }
 }
