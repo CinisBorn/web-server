@@ -70,6 +70,7 @@ use std::{
     time::Duration,
 };
 
+mod http;
 mod pool;
 mod workers;
 

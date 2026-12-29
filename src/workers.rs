@@ -1,12 +1,10 @@
-use std::io::Write;
 use std::net::TcpStream;
 use std::thread::JoinHandle;
 
-use cinis_http_parser::response::Serializer;
 use cinis_logger::file::LogFile;
 use cinis_logger::records::{LogLevel, Record};
 
-use crate::{Method, Parser, RequestConfig, Router};
+use crate::{Method, Parser, RequestConfig, Router, http};
 /// A `Worker` for handling
 /// incoming jobs.
 ///
@@ -29,8 +27,8 @@ impl Worker {
     ///
     /// Internally it calls [`JoinHandle::join`] and
     /// panics if adjancent errors occurs.
-    pub(crate) fn join(self) {
-        self.handle.join().unwrap();
+    pub(crate) fn join(self) -> std::thread::Result<()> {
+        self.handle.join()
     }
 
     pub(crate) fn handle_connection(
@@ -48,68 +46,61 @@ impl Worker {
 
             log.push(record);
             log.flush();
-            
+
             let request = match Parser::request(stream, config) {
                 Ok(request) => request,
                 Err(err) => {
-                    let mut record = Record::new();
+                    log.new_record(LogLevel::Error, &err.to_string());
 
-                    record.set_level(LogLevel::Error);
-                    record.set_message(&format!("{}", err));
+                    let mut response = err.new_response_err();
+                    response
+                        .headers_mut()
+                        .insert_header(("Connection", "close"));
 
-                    log.push(record);
-                    log.flush();
+                    if http::send_response(stream, response, Method::GET).is_err() {
+                        log.new_record(
+                            LogLevel::Error,
+                            "Couldn't send a complete response to the client",
+                        );
+                    };
 
-                    let mut res = err.new_response_err();
-                    res.headers_mut().insert_header(("Connection", "close"));
-
-                    let mut serializer = Serializer::new(res, Method::GET);
-                    _ = stream.write_all(&serializer.serialize());
-                    
-                    if let Err(error) = stream.shutdown(std::net::Shutdown::Write) {
-                        eprintln!("Couldn't shutdown the connection: {error}");
-                    }
+                    http::shutdown_write(stream);
 
                     break;
                 }
             };
 
-            let req_method = request.request_line().method();
+            let method = request.request_line().method();
             let result = request.headers().get("connection");
 
-            let mut res = router.match_route(&request);
+            let mut response = router.match_route(&request);
 
             if Self::should_close_conn(result.unwrap_or_default()) {
-                let mut record = Record::new();
-    
-                record.set_level(LogLevel::Info);
-                record.set_message("Closing the connection");
-    
-                log.push(record);
-                log.flush();
-                
-                res.headers_mut().insert_header(("Connection", "close"));
+                log.new_record(LogLevel::Info, "Closing the connection");
+                response
+                    .headers_mut()
+                    .insert_header(("Connection", "close"));
 
-                let mut serializer = Serializer::new(res, req_method);
-                _ = stream.write_all(&serializer.serialize()).unwrap();
+                if http::send_response(stream, response, method).is_err() {
+                    log.new_record(
+                        LogLevel::Error,
+                        "Couldn't send a complete response to the client",
+                    );
+                };
 
-                if let Err(error) = stream.shutdown(std::net::Shutdown::Write) {
-                    eprintln!("Couldn't shutdown the connection: {error}");
-                }
+                http::shutdown_write(stream);
 
                 break;
             }
 
-            let mut serializer = Serializer::new(res, req_method);
-            _ = stream.write_all(&serializer.serialize());
+            if http::send_response(stream, response, method).is_err() {
+                log.new_record(
+                    LogLevel::Error,
+                    "Couldn't send a complete response to the client",
+                );
+            };
 
-            let mut record = Record::new();
-
-            record.set_level(LogLevel::Info);
-            record.set_message("Request processed successfully");
-
-            log.push(record);
-            log.flush();
+            log.new_record(LogLevel::Info, "Request completed successfully");
         }
     }
 

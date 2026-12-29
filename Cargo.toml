@@ -16,4 +16,4 @@ connection  = { git = "https://github.com/CinisBorn/tcp-connection.git", tag="v0
 cinis-http-parser = { version = "0.2.1", features = ["response-error"]}
 cinis-http-router = "0.1.0"
 cinis-http-core = "0.7.1"
-cinis-logger = "0.1.0"
+cinis-logger = "0.3.0"

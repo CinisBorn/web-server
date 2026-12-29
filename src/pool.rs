@@ -14,11 +14,10 @@ use std::sync::{Arc, Mutex};
 
 use cinis_http_core::response::Response;
 use cinis_http_parser::response::Serializer;
+use cinis_http_router::Router;
 
 use crate::RequestConfig;
 use crate::workers::Worker;
-
-use cinis_http_router::Router;
 
 type Workers = Vec<Worker>;
 
@@ -120,7 +119,7 @@ impl Drop for ThreadPool {
         }
 
         for worker in self.workers.drain(..) {
-            worker.join();
+            worker.join().unwrap();
         }
     }
 }

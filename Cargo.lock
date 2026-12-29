@@ -28,9 +28,9 @@ dependencies = [
 
 [[package]]
 name = "cinis-logger"
-version = "0.1.0"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "961bc94f9dd185e90e71152746e9bf5cff182d6132e56a10e797ad3bf8ed3570"
+checksum = "e49f334fd4c25e0e0cf87a28ea2972f9360e082a84ec27974a28d04eb40c2b4a"
 dependencies = [
  "time",
 ]
