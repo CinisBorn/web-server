@@ -67,11 +67,8 @@ impl Worker {
                     .headers_mut()
                     .insert_header(("Connection", "close"));
 
-                if http::send_response(stream, response, method).is_err() {
-                    log.new_record(
-                        LogLevel::Error,
-                        "Couldn't send a complete response to the client",
-                    );
+                if let Err(error) = http::send_response(stream, response, method) {
+                    Self::log_response_error(&mut log, &error);
                 };
 
                 http::shutdown_write(stream);
@@ -80,11 +77,7 @@ impl Worker {
             }
 
             if let Err(error) = http::send_response(stream, response, method) {
-                log.new_record(
-                    LogLevel::Error,
-                    &format!("Couldn't send response: {error}"),
-                );
-            
+                Self::log_response_error(&mut log, &error);
                 break;
             }
 
@@ -104,13 +97,17 @@ impl Worker {
             .headers_mut()
             .insert_header(("Connection", "close"));
 
-        if http::send_response(stream, response, Method::GET).is_err() {
-            log.new_record(
-                LogLevel::Error,
-                "Couldn't send a complete response to the client",
-            );
+        if let Err(error) = http::send_response(stream, response, Method::GET) {
+            Self::log_response_error(log, &error);
         };
 
         http::shutdown_write(stream);
+    }
+
+    fn log_response_error(log: &mut LogFile, error: &std::io::Error) {
+        log.new_record(
+            LogLevel::Error,
+            &format!("Couldn't send response: {error}"),
+        );
     }
 }
