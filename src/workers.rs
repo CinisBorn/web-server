@@ -86,7 +86,9 @@ impl Worker {
     }
 
     fn should_close_conn(value: &str) -> bool {
-        value.to_lowercase() == "close"
+        value
+            .split(',')
+            .any(|token| token.trim().eq_ignore_ascii_case("close"))
     }
 
     fn handle_parsing_error(err: ParserErr, log: &mut LogFile, stream: &mut TcpStream) {
