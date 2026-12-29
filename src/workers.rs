@@ -1,6 +1,7 @@
 use std::net::TcpStream;
 use std::thread::JoinHandle;
 
+use cinis_http_parser::error::ParserErr;
 use cinis_logger::file::LogFile;
 use cinis_logger::records::{LogLevel, Record};
 
@@ -50,22 +51,7 @@ impl Worker {
             let request = match Parser::request(stream, config) {
                 Ok(request) => request,
                 Err(err) => {
-                    log.new_record(LogLevel::Error, &err.to_string());
-
-                    let mut response = err.new_response_err();
-                    response
-                        .headers_mut()
-                        .insert_header(("Connection", "close"));
-
-                    if http::send_response(stream, response, Method::GET).is_err() {
-                        log.new_record(
-                            LogLevel::Error,
-                            "Couldn't send a complete response to the client",
-                        );
-                    };
-
-                    http::shutdown_write(stream);
-
+                    Self::handle_parsing_error(err, &mut log, stream);
                     break;
                 }
             };
@@ -93,12 +79,14 @@ impl Worker {
                 break;
             }
 
-            if http::send_response(stream, response, method).is_err() {
+            if let Err(error) = http::send_response(stream, response, method) {
                 log.new_record(
                     LogLevel::Error,
-                    "Couldn't send a complete response to the client",
+                    &format!("Couldn't send response: {error}"),
                 );
-            };
+            
+                break;
+            }
 
             log.new_record(LogLevel::Info, "Request completed successfully");
         }
@@ -106,5 +94,23 @@ impl Worker {
 
     fn should_close_conn(value: &str) -> bool {
         value.to_lowercase() == "close"
+    }
+
+    fn handle_parsing_error(err: ParserErr, log: &mut LogFile, stream: &mut TcpStream) {
+        log.new_record(LogLevel::Error, &err.to_string());
+
+        let mut response = err.new_response_err();
+        response
+            .headers_mut()
+            .insert_header(("Connection", "close"));
+
+        if http::send_response(stream, response, Method::GET).is_err() {
+            log.new_record(
+                LogLevel::Error,
+                "Couldn't send a complete response to the client",
+            );
+        };
+
+        http::shutdown_write(stream);
     }
 }
