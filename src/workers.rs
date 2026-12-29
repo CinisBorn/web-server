@@ -1,6 +1,8 @@
 use std::net::TcpStream;
 use std::thread::JoinHandle;
 
+use cinis_http_core::request::Request;
+use cinis_http_core::response::Response;
 use cinis_http_parser::error::ParserErr;
 use cinis_logger::file::LogFile;
 use cinis_logger::records::{LogLevel, Record};
@@ -56,17 +58,9 @@ impl Worker {
                 }
             };
 
-            let method = request.request_line().method();
-            let result = request.headers().get("connection");
+            let (response, method, should_close) = Self::process_request(&request, router);
 
-            let mut response = router.match_route(&request);
-
-            if Self::should_close_conn(result.unwrap_or_default()) {
-                log.new_record(LogLevel::Info, "Closing the connection");
-                response
-                    .headers_mut()
-                    .insert_header(("Connection", "close"));
-
+            if should_close {
                 Self::try_send_response(stream, response, method, &mut log);
                 http::shutdown_write(stream);
 
@@ -74,7 +68,7 @@ impl Worker {
             }
 
             if !Self::try_send_response(stream, response, method, &mut log) {
-                break
+                break;
             }
 
             log.new_record(LogLevel::Info, "Request completed successfully");
@@ -100,15 +94,12 @@ impl Worker {
     }
 
     fn log_response_error(log: &mut LogFile, error: &std::io::Error) {
-        log.new_record(
-            LogLevel::Error,
-            &format!("Couldn't send response: {error}"),
-        );
+        log.new_record(LogLevel::Error, &format!("Couldn't send response: {error}"));
     }
 
     fn try_send_response(
         stream: &mut TcpStream,
-        response: cinis_http_core::response::Response,
+        response: Response,
         method: Method,
         log: &mut LogFile,
     ) -> bool {
@@ -119,5 +110,22 @@ impl Worker {
                 false
             }
         }
+    }
+
+    fn process_request(request: &Request, router: &Router) -> (Response, Method, bool) {
+        let should_close =
+            Self::should_close_conn(request.headers().get("connection").unwrap_or_default());
+
+        let mut response = router.match_route(request);
+
+        if should_close {
+            response
+                .headers_mut()
+                .insert_header(("Connection", "close"));
+        }
+
+        let method = request.request_line().method();
+
+        (response, method, should_close)
     }
 }
